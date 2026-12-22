@@ -13,8 +13,11 @@
 # the player's machine. macOS links the system ncurses, which every Mac
 # has (hack, larn and warp draw through its terminfo); the compiler
 # carries -arch, so HOST_CC builds hack's makedefs, which runs during the
-# build, for the runner itself. No Windows build:
-# the games lean on POSIX terminals, signals and, for hunt, BSD sockets.
+# build, for the runner itself. Windows x64 and ARM64 build in MSYS2
+# (UCRT64 gcc, CLANGARM64 clang): the curses games against PDCurses, the
+# termcap ones (backgammon, hack, larn, warp) through the console's VT
+# sequences, with compat/win/ and compat/win.c for POSIX; .zip archives.
+# hunt has no Windows build (PATCHES.md).
 
 name: release
 
@@ -69,7 +72,9 @@ jobs:
         include:
           - { target: x86_64-apple-darwin, arch: x86_64 }
           - { target: aarch64-apple-darwin, arch: arm64 }
-    runs-on: macos-15
+    # Intel runner for both: the arm64 ones were often not available,
+    # and -arch builds either architecture there
+    runs-on: macos-15-intel
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
@@ -89,8 +94,48 @@ jobs:
           name: ${{ matrix.target }}
           path: dist/*
 
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-gnu, runner: windows-2025, sys: UCRT64, pkg: mingw-w64-ucrt-x86_64, cc: gcc }
+          - { target: aarch64-pc-windows-gnu, runner: windows-11-arm, sys: CLANGARM64, pkg: mingw-w64-clang-aarch64, cc: clang }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      # LF line endings, as in the repo (the games' data files and patches)
+      - run: git config --global core.autocrlf false
+        shell: pwsh
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.sys }}
+          update: false
+          install: git make zip ${{ matrix.pkg }}-${{ matrix.cc }}
+
+      - name: Build and package
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          asciiverse/build.sh
+          for f in out/*.exe; do echo "$f: $(objdump -p "$f" | sed -n 's/^[[:space:]]*DLL Name: //p' | tr '\n' ' ')"; done
+          asciiverse/package.sh ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+
   release:
-    needs: [linux, macos]
+    needs: [linux, macos, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -108,5 +153,5 @@ jobs:
         run: |
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "NetBSD games $TAG" \
-                 --notes "backgammon (with teachgammon), canfield, cgram, hack, hunt, larn, phantasia, rogue and warp, and the screen pieces rain and worms, $TAG, from NetBSD's src/games, built for the Asciiverse catalog: one archive per game and target."
+                 --notes "backgammon (with teachgammon), canfield, cgram, hack, hunt, larn, phantasia, rogue and warp, and the screen pieces rain and worms, $TAG, from NetBSD's src/games, built for the Asciiverse catalog: one archive per game and target (Windows: all but hunt)."
           gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber

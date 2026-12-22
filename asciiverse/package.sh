@@ -13,6 +13,12 @@ case "$target" in *windows*) exe=.exe ;; *) exe= ;; esac
 mkdir -p dist
 for list in asciiverse/archive/*.txt; do
   id=$(basename "$list" .txt)
+  # a game the build leaves out on this platform (hunt on Windows)
+  first=$(grep -v '^#' "$list" | grep -m1 '^out/' | cut -d' ' -f1)
+  if [ -n "$first" ] && [ ! -e "$first" ] && [ ! -e "$first$exe" ]; then
+    echo "no $first: $id not packaged for $target"
+    continue
+  fi
   stage="stage/$id"
   rm -rf "$stage" && mkdir -p "$stage"
   grep -v '^#' "$list" | while read -r src arrow name; do

@@ -77,6 +77,11 @@ nb_measure(int *top, int *left, int *bottom, int *right)
 	*right = -1;
 	for (int y = 0; y < h; ++y) {
 		int n = mvwinchnstr(nb_pad, y, 0, nb_row, w);
+#ifdef PDCURSES
+		/* PDCurses returns OK, not the count, and fills the whole row */
+		if (n != ERR)
+			n = w;
+#endif
 		for (int x = 0; x < n; ++x) {
 			if (nb_row[x] != (chtype)' ') {
 				if (y < *top)

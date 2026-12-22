@@ -42,3 +42,7 @@ setprogname(const char *name)
 	progname = slash != NULL ? slash + 1 : name;
 }
 #endif
+
+#ifdef _WIN32
+#include "win.c"
+#endif

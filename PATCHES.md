@@ -29,7 +29,8 @@ BSD Games.
 - `asciiverse/build.sh` runs one script per game in `asciiverse/build/`;
   `asciiverse/package.sh` packs one archive per game from the list in
   `asciiverse/archive/<id>.txt`; `.github/workflows/release.yml` builds
-  static Linux in Alpine (x86_64, aarch64) and macOS (x86_64, arm64).
+  static Linux in Alpine (x86_64, aarch64), macOS (x86_64, arm64) and
+  Windows (x64, ARM64; see Windows below).
 - Every game is compiled with `-fwrapv` (`asciiverse/build.sh`): rogue's
   random numbers overflow signed integers, as old code often does.
 - `compat.h` also gives `__CTASSERT` (a `_Static_assert`), for worms,
@@ -55,6 +56,73 @@ BSD Games.
   keeps its files in the player's data folder, `bsdgames/<game>` under
   `$XDG_DATA_HOME` (else `~/.local/share`), and reads its shipped files
   from the folder it is started in, where av installs them.
+
+## Windows
+
+Windows x64 (`x86_64-pc-windows-gnu`) and ARM64 (`aarch64-pc-windows-gnu`)
+since 0+20261013-av.5, for every game but hunt: built in MSYS2 (UCRT64
+with gcc for x64, CLANGARM64 with clang for ARM64), linked statically,
+`.zip` archives with `<game>.exe`. The games' own code is unchanged for
+it; what Windows lacks is supplied beside them:
+
+- `compat/win/`: the POSIX headers MinGW does not have (`err.h`, `pwd.h`,
+  `termios.h`, `termcap.h`, `term.h`, `poll.h`, `paths.h`, `stdio_ext.h`,
+  `sys/ioctl.h`, `sys/wait.h`, `sys/file.h`, `sys/uio.h`, `sys/times.h`,
+  `sys/dir.h`), on the include path only in the Windows build.
+- `compat/win.c` (pulled in by `compat.c` on Windows), with the
+  declarations in `compat.h`:
+  - Start-up: files open in binary mode (the games write records with
+    `fwrite`), and `XDG_DATA_HOME`, `HOME`, `USER` and `LOGNAME` are set
+    from `%APPDATA%`, `%USERPROFILE%` and `%USERNAME%` when unset, so each
+    game's own data-folder code keeps its files in
+    `%APPDATA%\bsdgames\<game>`.
+  - Keys: with the console's line input off (curses, or a termios mode
+    without `ICANON`), `getchar()` and `read()` on stdin read the
+    console's key events and give the bytes a Unix terminal sends: Enter
+    as `\n` (`\r` once a game clears `ICRNL`), arrows and the like as
+    VT100 sequences. `alarm()` is a deadline checked while waiting there,
+    and its `SIGALRM` handler runs in the game's own thread, as the
+    signal would on Unix (phantasia's timed answers, backgammon's).
+  - `termios` over the console's modes, `TIOCGWINSZ` and `FIONREAD` from
+    the console, `poll()` on stdin, and terminfo and termcap answering
+    with ANSI sequences, which the console takes once virtual terminal
+    processing is on: hack, larn, warp and backgammon draw that way. The
+    curses games use PDCurses 3.9 (`asciiverse/win-pdcurses.sh`, pinned),
+    in the console.
+  - `open()` and `creat()` take `/dev/null` and `/dev/tty` as `NUL` and
+    `CON` and Unix modes; `link()` makes an NTFS hard link (hack's lock);
+    `kill(pid, 0)` asks whether that process is still there (hack's
+    stale locks); `execl()` runs the program, waits and exits with its
+    code, since Windows' would end the game for whoever started it
+    (backgammon's rules start teachgammon); `fork()` fails, so rogue's
+    shell escape does nothing; `err(3)`, `getpwuid()` for the one user,
+    `getline`, `fmemopen` (cgram), `strlcpy`, `readlink` of
+    `/proc/self/exe` and a few more.
+  - MSVCRT has functions named `itoa`, `flushall` and `eof`; hack's and
+    larn's own of those names are renamed (macros in `compat.h`).
+- `compat.h`: `__UNCONST` casts through an integer as wide as a pointer;
+  it used `unsigned long`, which is 32 bits on 64-bit Windows, and warp
+  crashed at start.
+- `compat/centre.c`: PDCurses' `winchnstr()` returns `OK` rather than
+  the count, so the row's length is used there; without it the centred
+  games drew nothing.
+- `asciiverse/build.sh` builds PDCurses and sets the flags under MSYS2;
+  `asciiverse/package.sh` skips a game the build left out.
+- Checked on GitHub's Windows Server 2025 (x64) and Windows 11 ARM64
+  runners in a 100x30 ConPTY: every game starts, takes keys and draws
+  (hack and larn into the dungeon, rogue moving, backgammon into a
+  game, warp into a wave, phantasia's and canfield's questions, cgram's
+  puzzle, rain and worms running); data folders appear under
+  `%APPDATA%\bsdgames`. Every `.exe` imports only Windows' own DLLs.
+- **hunt is not built for Windows.** Tried: building it with the layer
+  above; it stops at its networking, which is BSD sockets throughout.
+  The client and `huntd` read, write and `poll()` sockets as file
+  descriptors (Winsock's sockets are not, so some 40 calls would need
+  wrapping), one `poll()` waits on the console and a socket together,
+  the client forks and execs `huntd` with its output sent to
+  `/dev/null`, `huntd` takes its first connection on stdin as inetd
+  would, and the search for games lists network interfaces with
+  `getifaddrs()`. That is a port of its own, left for later.
 
 ## canfield
 
