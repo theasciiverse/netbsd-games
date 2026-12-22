@@ -31,10 +31,7 @@ BSD Games.
   `asciiverse/archive/<id>.txt`; `.github/workflows/release.yml` builds
   static Linux in Alpine (x86_64, aarch64) and macOS (x86_64, arm64).
 - Every game is compiled with `-fwrapv` (`asciiverse/build.sh`): rogue's
-  random numbers overflow signed integers, as old code often does, and
-  macOS's clang may turn such code into a trap; rogue stopped with
-  SIGILL or SIGTRAP on macOS right after "just a moment while I dig the
-  dungeon".
+  random numbers overflow signed integers, as old code often does.
 - `compat.h` also gives `__CTASSERT` (a `_Static_assert`), for worms,
   and maps BSD's `OXTABS` termios flag to Linux's `XTABS`, for backgammon.
 - On macOS `compat.h` sends `tiparm()` to `av_tiparm()`
@@ -222,6 +219,10 @@ whole realm to roam, its monsters, gold and levels.
   says "cannot lock score file".
 - The player's name comes from `$LOGNAME` or `$USER` before the password
   database (`md_gln()`).
+- `mix_colors()` (`inventory.c`) no longer swaps a potion's colour with
+  itself: that copied a string onto itself with `strlcpy()`, which
+  macOS's checked C library stops (SIGILL or SIGTRAP right after "just a
+  moment while I dig the dungeon").
 - Centred by `compat/centre.h`, the whole 80x24 dungeon, explored or not
   (`nb_fixed()`); rogue reads its keys itself, so a resize shows at the
   next refresh.

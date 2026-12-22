@@ -432,6 +432,8 @@ mix_colors(void)
 	for (i = 0; i <= 32; i++) {
 		j = get_rand(0, (POTIONS - 1));
 		k = get_rand(0, (POTIONS - 1));
+		if (j == k)	/* Asciiverse: a title onto itself overlaps */
+			continue;
 		strlcpy(t, id_potions[j].title, sizeof(t));
 		strlcpy(id_potions[j].title, id_potions[k].title,
 			sizeof(id_potions[j].title));
