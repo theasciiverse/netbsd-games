@@ -11,7 +11,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 export CC="${CC:-cc}"
-export CFLAGS="${CFLAGS:--O2} -std=gnu99 -include $PWD/compat/compat.h -I$PWD/compat -idirafter $PWD/compat/fallback -Wno-unused-result"
+# -fwrapv: old code overflows signed integers on purpose (rogue's random
+# numbers); macOS's clang otherwise turns that into a trap
+export CFLAGS="${CFLAGS:--O2} -fwrapv -std=gnu99 -include $PWD/compat/compat.h -I$PWD/compat -idirafter $PWD/compat/fallback -Wno-unused-result"
 export LDFLAGS="${LDFLAGS:-}"
 export LIBS="${LIBS:--lncursesw}"
 export OUT="$PWD/out"

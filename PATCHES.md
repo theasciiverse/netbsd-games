@@ -30,6 +30,11 @@ BSD Games.
   `asciiverse/package.sh` packs one archive per game from the list in
   `asciiverse/archive/<id>.txt`; `.github/workflows/release.yml` builds
   static Linux in Alpine (x86_64, aarch64) and macOS (x86_64, arm64).
+- Every game is compiled with `-fwrapv` (`asciiverse/build.sh`): rogue's
+  random numbers overflow signed integers, as old code often does, and
+  macOS's clang may turn such code into a trap; rogue stopped with
+  SIGILL or SIGTRAP on macOS right after "just a moment while I dig the
+  dungeon".
 - `compat.h` also gives `__CTASSERT` (a `_Static_assert`), for worms,
   and maps BSD's `OXTABS` termios flag to Linux's `XTABS`, for backgammon.
 - On macOS `compat.h` sends `tiparm()` to `av_tiparm()`
